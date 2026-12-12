@@ -1,55 +1,61 @@
+<div align="center">
+
 # Zix
 
-> Turn any folder into a single, self-contained, shareable HTML file. Optional client-side password protection. No server. No tracking. Just a `.html`.
+Pack any folder into one self-contained HTML file you can open in a browser, with optional password protection.
 
-```bash
-npx zix pack ./my-notes
-# → my-notes.zix.html
-```
-
-```bash
-npx zix pack ./design --password 'hunter2' --title "Design v2"
-# → design.zix.html (encrypted with AES-GCM)
-```
-
-Open the resulting file in any browser. That's it. Email it, drop it on S3, host it on GitHub Pages, attach it to a Notion page. The recipient needs a browser. Nothing else.
-
-[![tests](https://img.shields.io/badge/tests-43%20passing-brightgreen)](#tests)
-[![node](https://img.shields.io/badge/node-%E2%89%A520-blue)](#requirements)
+[![CI](https://github.com/luffyxak/zix/actions/workflows/ci.yml/badge.svg)](https://github.com/luffyxak/zix/actions/workflows/ci.yml)
+[![node](https://img.shields.io/badge/node-%E2%89%A520.6-339933?logo=node.js&logoColor=white)](#requirements)
+[![runtime deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)](package.json)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
----
+</div>
+
+```bash
+zix pack ./my-notes
+# zix: wrote my-notes.zix.html (… KB, N files)
+
+zix pack ./design --password 'hunter2' --title "Design v2"
+# zix 🔒: wrote design.zix.html (… KB, N files)
+```
+
+The output is a single `.html` file that is its own viewer, with a file tree, search, rendered markdown, highlighted code and inline images. Email it, attach it, or put it on any static host. The person you send it to only needs a browser. There is no server, no tracking and no outbound request.
 
 ## Why
 
-Sharing a folder of notes, code, or design docs is annoying. You either:
-
-- Spin up a server (overkill).
-- Zip and email it (recipient has to download and unzip; no nice viewing).
-- Paste into Drive/Notion/Confluence (now it's locked into a vendor and tracked).
-
-Zix gives you a third option: one HTML file that *is* the viewer. It looks like a tiny static site, with a tree, search, and pretty rendering for markdown, code, and images. If you flip on `--password`, it's encrypted with real WebCrypto AES-GCM and unlocks in the browser.
+Sharing a folder of notes, code or design docs usually means spinning up a server, sending a zip the other person has to unpack and browse, or pasting everything into Drive, Notion or Confluence. With Zix the file you send is the site.
 
 ## Features
 
-- 📦 **Single file output.** Everything inlined: markdown, code, images, fonts (system stack).
-- 🌳 **Folder tree + search.** Press `/` to jump to the search box.
-- 🎨 **Markdown + syntax highlighting.** GFM-style basics and a curated set of languages (JS/TS, Python, JSON, YAML, TOML, CSS, HTML, shell, more).
-- 🔒 **Optional password mode.** PBKDF2-SHA-256 (210k iters) + AES-GCM-256 with per-file IV and AAD-bound paths.
-- 🌗 **Light/Dark/Auto theme.** Toggle in the UI.
-- ⚡ **No runtime deps.** One small `cli.js`, one HTML template. Ships with `npx`.
-- 🤝 **Plays nice.** No analytics, no telemetry, no fonts from CDNs, no outbound requests.
+- One file out. Markdown, code and images are inlined into the HTML, and fonts come from the system stack, so nothing loads from a CDN.
+- A folder tree with search as you type. Press `/` to jump to the search box.
+- Markdown rendering for headings, lists, fenced code, tables, links, images, blockquotes, rules, and inline bold, italic and code.
+- Syntax highlighting for JS, TS, JSX, TSX, Python, JSON, YAML, TOML, CSS, HTML and shell.
+- Optional encryption with `--password`: AES-GCM-256 per file, key derived with PBKDF2-SHA-256 (210,000 iterations), decrypted in the browser.
+- Light, dark or auto theme, set with `--theme` and switchable from the page.
+- The generated page carries a Content-Security-Policy that blocks network requests (`connect-src 'none'`, images only from `data:`).
+- No runtime dependencies, only Node's standard library.
 
 ## Install
 
-```bash
-# one-shot, no install
-npx zix pack ./folder
+> [!WARNING]
+> Zix is not published on npm. The `zix` name on the npm registry belongs to an unrelated package, so don't run `npx zix` or `npm install -g zix`. Install from GitHub instead.
 
-# or globally
-npm install -g zix
+```bash
+# run once, straight from GitHub
+npx github:luffyxak/zix pack ./folder
+
+# or install the CLI globally from GitHub
+npm install -g github:luffyxak/zix
 zix pack ./folder
+
+# or clone and link it
+git clone https://github.com/luffyxak/zix
+cd zix
+npm link
 ```
+
+You can also run the entry file without installing anything: `node src/cli.js pack ./folder`.
 
 ## Usage
 
@@ -61,7 +67,7 @@ Options:
   -p, --password <pass>     encrypt the bundle with AES-GCM
       --title <text>        page title (default: input name)
       --theme <theme>       light | dark | auto (default: auto)
-      --max-size <bytes>    skip files larger than this (default 5 MB)
+      --max-size <bytes>    skip files larger than this (default 5MB)
       --include <glob>      include patterns (repeatable)
       --exclude <glob>      exclude patterns (repeatable)
   -q, --quiet               suppress success line
@@ -69,115 +75,130 @@ Options:
   -V, --version             print version
 ```
 
+`<path>` can be a folder or a single file. Flags also accept the `--flag=value` form.
+
 ### Examples
 
 ```bash
-# pack a notes folder, default output ./my-notes.zix.html
+# pack a notes folder into ./my-notes.zix.html
 zix pack ./my-notes
+
+# pack one file into ./README.zix.html
+zix pack ./README.md
 
 # encrypted, custom title
 zix pack ./design --password 'hunter2' --title "Design v2"
 
-# only include markdown and js, exclude generated stuff
+# only markdown and js, skip anything under dist/
 zix pack ./repo --include "**/*.md" --include "**/*.js" --exclude "**/dist/**"
 
-# tighter size limit
+# skip files over 1 MB
 zix pack ./big-folder --max-size 1048576
 
-# pipe-friendly mode
+# quiet, with an explicit output path
 zix pack ./folder -q -o out.html
 ```
 
-By default the following directory names are excluded: `node_modules`, `.git`, `.DS_Store`, `dist`, `build`, `coverage`, `tmp`, `out`.
+These names are always excluded: `node_modules`, `.git`, `.DS_Store`, `dist`, `build`, `coverage`, `tmp`, `out`. Files over the size limit are skipped and counted in the summary line.
+
+More recipes are in [docs/USAGE.md](docs/USAGE.md).
 
 ## What gets rendered
 
-| Type | Behaviour |
+| Type | How it shows up |
 |---|---|
-| `.md`, `.markdown` | Rendered to HTML (headings, lists, fenced code, tables, links, images, blockquotes, hr) |
-| Source code (curated set) | Tokenized highlighting (`.js .ts .jsx .tsx .py .json .yml .toml .css .html .sh .bash .zsh`) |
-| Images (`.png .jpg .gif .webp .svg .ico`) | Inlined |
-| Other text | Plain monospace |
-| Other binary | Download link inside the page |
+| `.md`, `.markdown` | Rendered to HTML |
+| `.js .mjs .cjs .ts .jsx .tsx .py .json .yml .yaml .toml .css .html .htm .sh .bash .zsh` | Syntax highlighted |
+| Images (`.png .jpg .jpeg .gif .webp .svg .ico`) | Inlined and displayed |
+| Other text files (`.txt`, `.go`, `.rs`, `.java` and more) | Plain monospace |
+| Anything else | Download link inside the page |
 
-## Encrypted mode (threat model)
+## Password mode and its limits
 
-Zix's `--password` mode is real encryption, not security theater:
+With `--password`, the HTML file holds only ciphertext.
 
-- Key derivation: **PBKDF2-SHA-256, 210,000 iterations** (OWASP recommendation, 2023+).
-- Encryption: **AES-GCM-256**, **12-byte random IV per file**, salt is per-bundle (16 bytes).
-- AAD = utf-8 of the file's path. Files cannot be swapped between paths without invalidating the tag.
-- A tiny "check token" is decrypted first so a wrong password fails fast with a friendly message.
-- All decryption happens **in the browser**, in memory. The HTML file itself contains only ciphertext.
+- Key derivation is PBKDF2-SHA-256 with 210,000 iterations and a 16-byte random salt per bundle.
+- Each file is encrypted with AES-GCM-256 and its own 12-byte random IV.
+- The file's path is the additional authenticated data, so files can't be swapped between paths without breaking the tag.
+- A small check token is decrypted first, so a wrong password fails fast with a clear message.
+- Decryption runs in the browser, in memory, with WebCrypto.
 
-It is **not** a substitute for proper auth on a server. Anyone who has both the bundle and the password can read it. If your password is weak, brute-forcing PBKDF2 is slow but possible. Use long passphrases for sensitive material, and treat encrypted bundles like you'd treat encrypted zips.
+This keeps a bundle private from anyone who doesn't have the password, in transit and at rest. It won't replace server-side auth, it can't revoke access once a file is shared, and a weak password can still be brute-forced offline, slowly. Use a long passphrase for anything sensitive. [SECURITY.md](SECURITY.md) has the full threat model and how to report a problem.
 
 ## How it works
 
-```
-┌────────────┐       ┌───────────┐       ┌────────────────────┐
-│  pack.js   │──────►│ render.js │──────►│  *.zix.html (out)  │
-│  walks &   │       │ inlines   │       │  HTML + CSS + JS   │
-│ classifies │       │ template  │       │  + JSON bundle     │
-└────────────┘       └───────────┘       └────────────────────┘
+```mermaid
+flowchart LR
+    A[Folder or file] --> B["pack.js<br/>walk, filter, classify,<br/>render markdown, encrypt"]
+    B --> C["render.js<br/>inline the template"]
+    C --> D[name.zix.html]
 ```
 
-The output HTML embeds:
-1. A `<style>` block with the full theme CSS.
-2. A `<script type="application/json" id="zix-bundle">` blob with the file manifest.
-3. A small JS runtime that reads the manifest, builds the tree, opens files, and (if encrypted) prompts for the password and decrypts on demand.
+The output HTML contains:
+
+1. A `<style>` block with the theme CSS.
+2. A `<script type="application/json" id="zix-bundle">` block with the file manifest, plain or encrypted per file.
+3. A small runtime script that builds the tree, opens files, handles search and theme, and asks for the password when the bundle is encrypted.
 
 ## Requirements
 
-- Node ≥ 20.6.0 (for the bundled WebCrypto + `node:test` runner).
-- A browser that supports WebCrypto (every modern browser).
+- Node.js 20.6 or newer, for the built-in WebCrypto API and `node --test`.
+- Any modern browser to open the output.
 
 ## Development
 
 ```bash
-git clone https://github.com/luffyxak/Zix
-cd Zix
-npm test            # runs the test suite
-npm run smoke       # packs the examples/ folder to tmp/notes.zix.html
+git clone https://github.com/luffyxak/zix
+cd zix
+npm test        # node --test suite
+npm run smoke   # packs examples/notes into tmp/notes.zix.html
 ```
 
-The test suite covers args parsing, the markdown subset, syntax highlighter, file walker, crypto round-trip, end-to-end CLI execution, and a browser-shaped decrypt round-trip.
+| Script | What it does |
+|---|---|
+| `npm test` | Runs the test suite with `node --test` |
+| `npm run smoke` | Packs `examples/notes` to `tmp/notes.zix.html` so you can open it |
+| `npm run lint` | Placeholder, no linter is configured |
+
+The tests cover argument parsing, the markdown subset, the highlighter, the file walker, crypto round-trips, HTML rendering, security checks on the output, end-to-end CLI runs, and an encrypted round-trip that decrypts the way the browser does. CI runs them on Ubuntu and macOS with Node 20 and 22, then packs the example folder with and without a password.
 
 ## Project layout
 
 ```
 src/
-  cli.js              CLI entry point
-  args.js             argv parser
-  pack.js             walk + classify + manifest
-  render.js           template inlining
-  markdown.js         tiny safe markdown
-  highlight.js        tokenizer-based code coloring
-  crypto.js           WebCrypto helpers (PBKDF2 + AES-GCM)
+  cli.js            CLI entry point
+  args.js           argv parser
+  pack.js           walk, classify, build the manifest, encrypt
+  render.js         inline the template into one HTML file
+  markdown.js       small, safe markdown renderer
+  highlight.js      tokenizer-based code highlighting
+  crypto.js         WebCrypto helpers (PBKDF2 + AES-GCM)
+  index.js          package export
   template/
-    page.html         HTML shell
-    runtime.js        browser runtime
-    styles.css        theme
-test/
-  *.test.js           node --test suite
+    page.html       HTML shell
+    runtime.js      browser runtime
+    styles.css      theme
+test/               node --test suite
 docs/
-  PLAN.md             planning doc
-examples/
-  notes/              demo input
+  USAGE.md          usage cookbook
+  PLAN.md           planning notes
+examples/notes/     sample input to try it on
 ```
 
-## Roadmap
+## Planned
 
-- Drag-and-drop a folder onto the page to repack in-browser
-- Diff mode (pack two folders, view side-by-side)
+Not built yet:
+
+- Drag a folder onto the page to repack it in the browser
+- Diff mode: pack two folders and view them side by side
 - Print stylesheet and PDF export
 - Plugin hooks for custom renderers
 - More languages in the highlighter
 
 ## Contributing
 
-Issues and PRs welcome. Please run `npm test` and add a test for any new behavior.
+Issues and PRs are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the details. In short: no new runtime dependencies without a discussion first, keep the output a single file, and add a test for new behavior. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE) © Zix contributors
+[MIT](LICENSE)
